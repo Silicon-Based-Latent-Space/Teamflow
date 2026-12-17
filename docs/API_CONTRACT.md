@@ -35,16 +35,16 @@
 
 ### Auth / Users / Permissions
 
-| 方法  | 路径                   | 所需权限       | 说明                |
-| ----- | ---------------------- | -------------- | ------------------- |
-| POST  | `/auth/register`       | 公开           | 注册并登录          |
-| POST  | `/auth/login`          | 公开           | 登录                |
-| POST  | `/auth/refresh`        | Refresh Cookie | 轮换令牌            |
+| 方法  | 路径                   | 所需权限       | 说明                     |
+| ----- | ---------------------- | -------------- | ------------------------ |
+| POST  | `/auth/register`       | 公开           | 注册并登录               |
+| POST  | `/auth/login`          | 公开           | 登录                     |
+| POST  | `/auth/refresh`        | Refresh Cookie | 轮换令牌                 |
 | POST  | `/auth/logout`         | 公开           | 登出（有 Cookie 则吊销） |
-| GET   | `/users/me`            | 登录           | 当前用户            |
-| PATCH | `/users/me`            | 登录           | 改昵称/头像         |
-| GET   | `/users/me/tasks`      | 登录           | 跨项目我的任务      |
-| GET   | `/permissions/catalog` | 登录           | 权限目录 + 角色预设 |
+| GET   | `/users/me`            | 登录           | 当前用户                 |
+| PATCH | `/users/me`            | 登录           | 改昵称/头像              |
+| GET   | `/users/me/tasks`      | 登录           | 跨项目我的任务           |
+| GET   | `/permissions/catalog` | 登录           | 权限目录 + 角色预设      |
 
 ### Projects
 
@@ -60,16 +60,16 @@
 
 ### Members / Invites
 
-| 方法   | 路径                                       | 所需权限           | 说明                         |
-| ------ | ------------------------------------------ | ------------------ | ---------------------------- |
-| GET    | `/projects/{projectId}/members`            | 成员               | 成员列表                     |
-| PATCH  | `/projects/{projectId}/members/{userId}`   | `member:manage`    | 改角色/覆盖；OWNER 不可变    |
-| DELETE | `/projects/{projectId}/members/{userId}`   | `member:manage`    | 移除成员                     |
-| GET    | `/projects/{projectId}/invites`            | `member:invite`    | 待处理邀请                   |
-| POST   | `/projects/{projectId}/invites`            | `member:invite`    | 生成邀请（返回明文链接一次） |
-| DELETE | `/projects/{projectId}/invites/{inviteId}` | `member:invite`    | 撤销邀请                     |
-| GET    | `/invites/{token}`                         | 登录               | 邀请预览                     |
-| POST   | `/invites/{token}/accept`                  | 登录（邮箱须匹配） | 接受邀请（旧路径兼容）       |
+| 方法   | 路径                                       | 所需权限           | 说明                               |
+| ------ | ------------------------------------------ | ------------------ | ---------------------------------- |
+| GET    | `/projects/{projectId}/members`            | 成员               | 成员列表                           |
+| PATCH  | `/projects/{projectId}/members/{userId}`   | `member:manage`    | 改角色/覆盖；OWNER 不可变          |
+| DELETE | `/projects/{projectId}/members/{userId}`   | `member:manage`    | 移除成员                           |
+| GET    | `/projects/{projectId}/invites`            | `member:invite`    | 待处理邀请                         |
+| POST   | `/projects/{projectId}/invites`            | `member:invite`    | 生成邀请（返回明文链接一次）       |
+| DELETE | `/projects/{projectId}/invites/{inviteId}` | `member:invite`    | 撤销邀请                           |
+| GET    | `/invites/{token}`                         | 登录               | 邀请预览                           |
+| POST   | `/invites/{token}/accept`                  | 登录（邮箱须匹配） | 接受邀请（旧路径兼容）             |
 | POST   | `/invites/preview` / `/invites/accept`     | 登录（邮箱须匹配） | 请求体携带 token，供新邀请链接使用 |
 
 **邀请规则**
@@ -90,13 +90,13 @@
 
 ### Tasks
 
-| 方法   | 路径                          | 所需权限                                  | 说明                        |
-| ------ | ----------------------------- | ----------------------------------------- | --------------------------- |
-| POST   | `/projects/{projectId}/tasks` | `task:create`                             | 创建任务（缺省第一列/末尾） |
-| GET    | `/tasks/{taskId}`             | 成员                                      | 任务详情                    |
-| PATCH  | `/tasks/{taskId}`             | `task:update`；改负责人另需 `task:assign` | 更新字段                    |
-| PATCH  | `/tasks/{taskId}/move`        | `task:move`                               | 移动列/排序                 |
-| DELETE | `/tasks/{taskId}`             | `task:delete`                             | 软删除                      |
+| 方法   | 路径                          | 所需权限                                  | 说明                         |
+| ------ | ----------------------------- | ----------------------------------------- | ---------------------------- |
+| POST   | `/projects/{projectId}/tasks` | `task:create`                             | 创建任务（缺省第一列/末尾）  |
+| GET    | `/tasks/{taskId}`             | 成员                                      | 任务详情                     |
+| PATCH  | `/tasks/{taskId}`             | `task:update`；改负责人另需 `task:assign` | 更新字段                     |
+| PATCH  | `/tasks/{taskId}/move`        | `task:move`                               | 移动列/排序                  |
+| DELETE | `/tasks/{taskId}`             | `task:delete`                             | 软删除                       |
 | GET    | `/projects/{projectId}/trash` | `task:delete`                             | 回收站，全部已删除任务       |
 | POST   | `/tasks/{taskId}/restore`     | `task:delete`                             | 恢复任务到原列末尾，依赖保留 |
 
@@ -267,46 +267,50 @@ X-Request-Id: req_01H...
 
 ## 6. 错误码表
 
-| HTTP | code                                | 含义                                    |
-| ---- | ----------------------------------- | --------------------------------------- |
-| 400  | `VALIDATION_ERROR`                  | zod 校验失败，`errors[]` 给出字段路径   |
-| 401  | `UNAUTHORIZED`                      | 未提供/无效凭证                         |
-| 401  | `TOKEN_EXPIRED`                     | Access Token 过期（可刷新）             |
-| 401  | `INVALID_CREDENTIALS`               | 登录邮箱或密码错误                      |
-| 401  | `REFRESH_TOKEN_INVALID`             | Refresh 无效/已轮换/已吊销              |
-| 403  | `FORBIDDEN`                         | 缺少权限                                |
-| 403  | `INVITE_EMAIL_MISMATCH`             | 接受邀请邮箱不一致                      |
-| 404  | `NOT_FOUND`                         | 资源不存在或无权访问（非成员统一 404）  |
-| 409  | `EMAIL_TAKEN`                       | 邮箱已注册                              |
-| 409  | `ALREADY_MEMBER`                    | 已是项目成员                            |
-| 409  | `PROJECT_ARCHIVED`                  | 项目已归档，禁止写操作                  |
-| 409  | `OWNER_IMMUTABLE`                   | 尝试修改/移除 OWNER                     |
-| 409  | `ADMIN_CANNOT_MANAGE_ADMIN`         | ADMIN 越级管理                          |
-| 409  | `COLUMN_NOT_EMPTY`                  | 删除非空列未提供迁移目标                |
-| 409  | `LAST_COLUMN`                       | 不允许删除最后一列                      |
-| 409  | `INVITE_USED`                       | 邀请已使用或已加入                      |
-| 409  | `TASK_BLOCKED`                      | 任务仍有未完成依赖，禁止标记完成        |
-| 409  | `DEPENDENCY_CYCLE`                  | 依赖关系会形成循环                      |
-| 410  | `INVITE_EXPIRED` / `INVITE_REVOKED` | 邀请失效                                |
-| 413  | `FILE_TOO_LARGE`                    | 文件 >10MB                              |
-| 415  | `UNSUPPORTED_FILE_TYPE`             | MIME/魔数不在白名单                     |
-| 422  | `ASSIGNEE_NOT_MEMBER`               | 负责人非项目成员                        |
-| 422  | `TASK_NOT_IN_COLUMN`                | 移动参考任务不在目标列                  |
-| 422  | `DEPENDENCY_SELF`                   | 任务依赖自身                            |
-| 422  | `DEPENDENCY_CROSS_PROJECT`          | 跨项目依赖                              |
-| 422  | `EMAIL_REJECTED`                    | 邮件被服务端永久拒绝（黑名单/不存在等） |
-| 422  | `INVALID_CURRENT_PASSWORD`          | 修改密码时当前密码不正确                |
-| 429  | `EMAIL_RATE_LIMITED`                | Agent Mail 触发限频                     |
-| 502  | `EMAIL_SEND_FAILED`                 | Agent Mail 服务或网络错误               |
-| 503  | `EMAIL_NOT_CONFIGURED`              | 未启用 Agent Mail 或找不到 CLI 入口     |
-| 503  | `EMAIL_AUTH_REQUIRED`               | Agent Mail 授权失效                     |
-| 504  | `EMAIL_TIMEOUT`                     | Agent Mail 调用超时                     |
-| 422  | `ATTACHMENT_LIMIT_REACHED`          | 单任务附件达到 20 个                    |
-| 422  | `INVALID_PERMISSION_KEY`            | 覆盖包含未知权限键                      |
-| 429  | `RATE_LIMITED`                      | 触发限流                                |
-| 500  | `INTERNAL_ERROR`                    | 未预期异常（隐藏细节）                  |
-| 503  | `STORAGE_UNAVAILABLE`               | MinIO/S3 不可用                         |
-| 503  | `QUEUE_UNAVAILABLE`                 | Redis/队列不可用（写操作回滚）          |
+| HTTP | code                                | 含义                                        |
+| ---- | ----------------------------------- | ------------------------------------------- |
+| 400  | `VALIDATION_ERROR`                  | zod 校验失败，`errors[]` 给出字段路径       |
+| 401  | `UNAUTHORIZED`                      | 未提供/无效凭证                             |
+| 401  | `TOKEN_EXPIRED`                     | Access Token 过期（可刷新）                 |
+| 401  | `INVALID_CREDENTIALS`               | 登录邮箱或密码错误                          |
+| 401  | `REFRESH_TOKEN_INVALID`             | Refresh 无效/已轮换/已吊销                  |
+| 403  | `FORBIDDEN`                         | 缺少权限                                    |
+| 403  | `INVITE_EMAIL_MISMATCH`             | 接受邀请邮箱不一致                          |
+| 404  | `NOT_FOUND`                         | 资源不存在或无权访问（非成员统一 404）      |
+| 409  | `EMAIL_TAKEN`                       | 邮箱已注册                                  |
+| 409  | `ALREADY_MEMBER`                    | 已是项目成员                                |
+| 409  | `PROJECT_ARCHIVED`                  | 项目已归档，禁止写操作                      |
+| 409  | `OWNER_IMMUTABLE`                   | 尝试修改/移除 OWNER                         |
+| 409  | `ADMIN_CANNOT_MANAGE_ADMIN`         | ADMIN 越级管理                              |
+| 409  | `COLUMN_NOT_EMPTY`                  | 删除非空列未提供迁移目标                    |
+| 409  | `LAST_COLUMN`                       | 不允许删除最后一列                          |
+| 409  | `INVITE_USED`                       | 邀请已使用或已加入                          |
+| 409  | `TASK_BLOCKED`                      | 任务仍有未完成依赖，禁止标记完成            |
+| 409  | `DEPENDENCY_CYCLE`                  | 依赖关系会形成循环                          |
+| 409  | `IM_CLAWBOT_TOKEN_EXPIRED`          | 微信 ClawBot 凭证失效，需重新扫码绑定       |
+| 410  | `INVITE_EXPIRED` / `INVITE_REVOKED` | 邀请失效                                    |
+| 410  | `IM_CLAWBOT_QR_EXPIRED`             | 微信 ClawBot 二维码会话过期或不存在         |
+| 413  | `FILE_TOO_LARGE`                    | 文件 >10MB                                  |
+| 415  | `UNSUPPORTED_FILE_TYPE`             | MIME/魔数不在白名单                         |
+| 422  | `ASSIGNEE_NOT_MEMBER`               | 负责人非项目成员                            |
+| 422  | `TASK_NOT_IN_COLUMN`                | 移动参考任务不在目标列                      |
+| 422  | `DEPENDENCY_SELF`                   | 任务依赖自身                                |
+| 422  | `DEPENDENCY_CROSS_PROJECT`          | 跨项目依赖                                  |
+| 422  | `EMAIL_REJECTED`                    | 邮件被服务端永久拒绝（黑名单/不存在等）     |
+| 422  | `INVALID_CURRENT_PASSWORD`          | 修改密码时当前密码不正确                    |
+| 422  | `IM_CLAWBOT_NOT_ACTIVATED`          | 微信 ClawBot 尚未激活（需先给机器人发消息） |
+| 429  | `EMAIL_RATE_LIMITED`                | Agent Mail 触发限频                         |
+| 502  | `EMAIL_SEND_FAILED`                 | Agent Mail 服务或网络错误                   |
+| 502  | `IM_DELIVERY_FAILED`                | IM 机器人推送失败（平台拒绝/网络错误）      |
+| 503  | `EMAIL_NOT_CONFIGURED`              | 未启用 Agent Mail 或找不到 CLI 入口         |
+| 503  | `EMAIL_AUTH_REQUIRED`               | Agent Mail 授权失效                         |
+| 504  | `EMAIL_TIMEOUT`                     | Agent Mail 调用超时                         |
+| 422  | `ATTACHMENT_LIMIT_REACHED`          | 单任务附件达到 20 个                        |
+| 422  | `INVALID_PERMISSION_KEY`            | 覆盖包含未知权限键                          |
+| 429  | `RATE_LIMITED`                      | 触发限流                                    |
+| 500  | `INTERNAL_ERROR`                    | 未预期异常（隐藏细节）                      |
+| 503  | `STORAGE_UNAVAILABLE`               | MinIO/S3 不可用                             |
+| 503  | `QUEUE_UNAVAILABLE`                 | Redis/队列不可用（写操作回滚）              |
 
 ## 7. 契约变更流程
 
@@ -431,10 +435,10 @@ TaskCard 新增 `subtaskTotal/subtaskDone`；TaskDetail 新增 `subtasks/watchin
 
 ### 智能周报邮件（腾讯 Agent Mail）
 
-| 方法 | 路径                                                  | 权限              | 说明                                                  |
-| ---- | ----------------------------------------------------- | ----------------- | ----------------------------------------------------- |
-| GET  | `/projects/{projectId}/reports/current/email/status`  | `report:generate` | 返回 `enabled/available/provider/sender/reason`       |
-| POST | `/projects/{projectId}/reports/current/email/preview` | `report:generate` | 生成邮件预览与一次性 `previewToken`；收件人必须是项目成员；AI 失败回退本地模板 |
+| 方法 | 路径                                                  | 权限              | 说明                                                                             |
+| ---- | ----------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------- |
+| GET  | `/projects/{projectId}/reports/current/email/status`  | `report:generate` | 返回 `enabled/available/provider/sender/reason`                                  |
+| POST | `/projects/{projectId}/reports/current/email/preview` | `report:generate` | 生成邮件预览与一次性 `previewToken`；收件人必须是项目成员；AI 失败回退本地模板   |
 | POST | `/projects/{projectId}/reports/current/email/send`    | `report:generate` | 使用 previewToken 发送（10 分钟、一次性）；`confirm` 必须为 `true`，记录活动审计 |
 
 - 发送通过本机已授权的 `agently-cli`；服务端不保存邮箱密码/OAuth Token。
@@ -619,8 +623,57 @@ TaskCard 新增 `subtaskTotal/subtaskDone`；TaskDetail 新增 `subtasks/watchin
 
 ### v1.7 版本记录
 
-| 版本  | 日期       | 变更                                                        |
-| ----- | ---------- | ----------------------------------------------------------- |
-| 1.7.0 | 2026-11-25 | AI 拆解预览/编辑与任务分工建议（新增 1 个端点，共 77 操作） |
+| 版本         | 日期          | 变更                                                                                                   |
+| ------------ | ------------- | ------------------------------------------------------------------------------------------------------ |
+| 1.7.0        | 2026-11-25    | AI 拆解预览/编辑与任务分工建议（新增 1 个端点，共 77 操作）                                            |
 | 1.8.0–1.22.0 | 2026-11-26–28 | 看板分组/日历/批量/工时/重复任务/移动端/CSV 导入导出/安全加固/数据一致性（共 80 操作，含本地文件下载） |
-| 1.24.0 | 2026-11-28 | 安全 P3 加固：邮件预览一次性 token、邀请 token 移入 URL 片段/请求体、运维端点收敛（共 82 操作） |
+| 1.24.0       | 2026-11-28    | 安全 P3 加固：邮件预览一次性 token、邀请 token 移入 URL 片段/请求体、运维端点收敛（共 82 操作）        |
+
+## 15. v1.25 账号级 IM 机器人绑定与推送
+
+每个登录账号可独立绑定自己的 IM 机器人（配置与 ClawBot 会话状态按账号加密保存，互不可见、不可冒用）；业务数据仍按项目协作共享。所有路径均以 JWT 中的 `userId` 为范围，访问他人绑定统一返回 `404 NOT_FOUND`。
+
+| 方法   | 路径                                                  | 所需权限 | 说明                                                |
+| ------ | ----------------------------------------------------- | -------- | --------------------------------------------------- |
+| GET    | `/users/me/im-bindings`                               | 登录     | 列出当前账号绑定（不含任何密钥/密文）               |
+| PUT    | `/users/me/im-bindings/{provider}`                    | 登录     | 绑定/更新飞书 / 企业微信 / QQ 机器人（限流 30/min） |
+| PATCH  | `/users/me/im-bindings/{provider}`                    | 登录     | `{enabled}` 启用/停用绑定                           |
+| DELETE | `/users/me/im-bindings/{provider}`                    | 登录     | 解绑（204）                                         |
+| POST   | `/users/me/im-bindings/{provider}/test`               | 登录     | 测试发送（限流 10/min）                             |
+| POST   | `/users/me/im-bindings/wechat-clawbot/qr`             | 登录     | 生成微信 ClawBot 扫码二维码（限流 10/min）          |
+| GET    | `/users/me/im-bindings/wechat-clawbot/qr`             | 登录     | 查询扫码会话状态                                    |
+| POST   | `/users/me/im-bindings/wechat-clawbot/qr/verify-code` | 登录     | 提交手机微信显示的数字配对码                        |
+
+**provider 路径参数**：`feishu` / `wecom` / `qq` / `wechat-clawbot`；响应中的 `provider` 为大写枚举 `FEISHU | WECOM | QQ | WECHAT_CLAWBOT`。
+
+**配置校验（`packages/shared/src/schemas.ts` 单一事实源）**
+
+- `feishu`：`{webhookUrl, secret?}`；`webhookUrl` 必须是 `https://open.feishu.cn/open-apis/bot/v2/hook/…` 或 `open.larksuite.com` 同路径，签名密钥可选（`HMAC-SHA256(timestamp + "\n" + secret)`）。
+- `wecom`：`{webhookUrl}`；必须是 `https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…`。
+- `qq`：`{appId, appSecret, targetType: user|group, targetId}`；通过 `POST https://api.bot.qq.com/app/getAppAccessToken` 换取 access_token 后调用 `/v2/users/{openid}/messages` 或 `/v2/groups/{group_openid}/messages`（`msg_type: 0` 主动消息，受 QQ 平台频率/权限限制，错误码会显示为 `502 IM_DELIVERY_FAILED`）。
+- `wechat-clawbot`：不支持 PUT（返回 `400 VALIDATION_ERROR`），只能走扫码接口。
+- 保存后 `enabled=true`、`status=ACTIVE`，并清空历史错误；`GET` 等响应仅含 `targetHint` 等展示字段，不含配置或密钥。
+
+**响应 DTO（ImBinding）**：`{provider, enabled, status, targetHint, lastErrorCode, lastErrorAt, lastDeliveredAt, createdAt, updatedAt}`；`status ∈ ACTIVE | PENDING_ACTIVATION | NEEDS_RELOGIN`。
+
+**微信 ClawBot（iLink 官方协议，基线 `@tencent-weixin/openclaw-weixin@2.4.10`）**
+
+- `POST qr` 调用 `POST https://ilinkai.weixin.qq.com/ilink/bot/get_bot_qrcode?bot_type=3`，返回 `{status, qrcodeUrl, message, expiresInSeconds}`；服务端在内存中为每个账号维护一个 5 分钟会话并后台长轮询 `get_qrcode_status`。
+- 状态：`wait` → `scanned` →（如需配对码）`need_verifycode` → `confirmed`；`expired` / `verify_code_blocked` / `error` 需刷新二维码；会话不存在或过期返回 `410 IM_CLAWBOT_QR_EXPIRED`。
+- `need_verifycode` 时提交 `{verifyCode}`（4–8 位数字）；确认后服务端加密保存 `bot_token`、`baseurl`、`ilink_bot_id`、`ilink_user_id`，绑定状态为 `PENDING_ACTIVATION`。
+- 服务端为该绑定长轮询 `getupdates` 保存 `get_updates_buf` 与按用户隔离的 `context_token`；收到任意用户消息后绑定变为 `ACTIVE`。
+- 推送调用 `sendmessage`（`message_type=2`、`item_list` 文本、使用最近会话 `context_token`）；尚未收到入站消息返回 `422 IM_CLAWBOT_NOT_ACTIVATED`；`ret=-14` 将绑定置为 `NEEDS_RELOGIN` 并返回 `409 IM_CLAWBOT_TOKEN_EXPIRED`（此时 PATCH 启用也会被拒绝，需重新扫码）。
+- 服务地址仅允许 `https://*.weixin.qq.com`；`notifystart/notifystop` 为 best-effort 生命周期通知。
+
+**通知推送链路**
+
+- 站内通知创建成功后（已按通知偏好过滤、按 `dedupeKey` 去重）异步推送到该账号所有 `enabled=true` 的绑定；推送内容为 `【TeamFlow】+ 通知摘要 + 详情/周报摘要（新增/完成/待推进）+ 应用内链接`。
+- 推送为 best-effort：单条/单个绑定失败仅记录 `lastErrorCode`，不影响站内通知或其他绑定；不自动重试，用户可用“测试发送”验证配置。
+- 配置与 ClawBot 状态使用 AES-256-GCM 加密入库，密钥由 `JWT_SECRET` 派生；轮换 `JWT_SECRET` 后需重新绑定 IM 机器人。
+- 新增表 `user_im_bindings`（迁移 `20261217120000_v1_25_user_im_bindings`）。
+
+### v1.25 版本记录
+
+| 版本   | 日期       | 变更                                                                                       |
+| ------ | ---------- | ------------------------------------------------------------------------------------------ |
+| 1.25.0 | 2026-12-17 | 账号级 IM 机器人绑定与通知推送：飞书/企业微信/QQ/微信 ClawBot（新增 8 个端点，共 90 操作） |

@@ -20,6 +20,7 @@ export const queryKeys = {
   reportEmailStatus: (projectId: string) => ['report-email-status', projectId] as const,
   search: (q: string) => ['search', q] as const,
   aiStatus: ['ai-status'] as const,
+  imBindings: ['im-bindings'] as const,
   notificationPreferences: ['notification-preferences'] as const,
   notifications: (unreadOnly: boolean) => ['notifications', { unreadOnly }] as const,
   unreadCount: ['notifications', 'unread-count'] as const,

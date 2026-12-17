@@ -825,6 +825,7 @@ export class ReportsService {
             weekStart: data.weekStart,
             weekEnd: data.weekEnd,
             metrics: data.metrics,
+            summary: data.summary,
           },
           dedupeKey: `weekly:${report.id}:${member.userId}`,
         })),

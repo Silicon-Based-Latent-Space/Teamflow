@@ -30,6 +30,10 @@
       "types": "./dist/recurrence.d.ts",
       "default": "./dist/recurrence.js"
     },
+    "./notification-text": {
+      "types": "./dist/notification-text.d.ts",
+      "default": "./dist/notification-text.js"
+    },
     "./schemas": {
       "types": "./dist/schemas.d.ts",
       "default": "./dist/schemas.js"

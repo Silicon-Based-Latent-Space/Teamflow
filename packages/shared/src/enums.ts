@@ -38,6 +38,33 @@ export const NOTIFICATION_TYPES = [
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
+export const IM_PROVIDERS = ['FEISHU', 'WECOM', 'QQ', 'WECHAT_CLAWBOT'] as const;
+export type ImProvider = (typeof IM_PROVIDERS)[number];
+
+export const IM_PROVIDER_LABELS: Record<ImProvider, string> = {
+  FEISHU: '飞书',
+  WECOM: '企业微信',
+  QQ: 'QQ 机器人',
+  WECHAT_CLAWBOT: '微信 ClawBot',
+};
+
+export const IM_PROVIDER_SLUGS: Record<ImProvider, string> = {
+  FEISHU: 'feishu',
+  WECOM: 'wecom',
+  QQ: 'qq',
+  WECHAT_CLAWBOT: 'wechat-clawbot',
+};
+
+export function imProviderFromSlug(slug: string): ImProvider | null {
+  for (const provider of IM_PROVIDERS) {
+    if (IM_PROVIDER_SLUGS[provider] === slug) return provider;
+  }
+  return null;
+}
+
+export const IM_BINDING_STATUSES = ['ACTIVE', 'PENDING_ACTIVATION', 'NEEDS_RELOGIN'] as const;
+export type ImBindingStatus = (typeof IM_BINDING_STATUSES)[number];
+
 export const ACTIVITY_TYPES = [
   'PROJECT_CREATED',
   'PROJECT_UPDATED',

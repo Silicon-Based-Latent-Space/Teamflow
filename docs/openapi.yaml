@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: TeamFlow API
-  version: 1.22.0
+  version: 1.25.0
   description: |
-    TeamFlow 实时项目协作平台 REST API 契约（v1.22）。
+    TeamFlow 实时项目协作平台 REST API 契约（v1.25）。
 
     约定：
     - Base URL: `/api/v1`；认证方式除特别标注外均为 `Authorization: Bearer <accessToken>`。
@@ -1779,6 +1779,155 @@ paths:
         '409': { $ref: '#/components/responses/Problem409' }
         '429': { $ref: '#/components/responses/Problem429' }
 
+
+  /users/me/im-bindings:
+    get:
+      operationId: listImBindings
+      tags: [Users]
+      summary: 列出当前账号的 IM 机器人绑定（不含密钥）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImBindingList' }
+        '401': { $ref: '#/components/responses/Problem401' }
+
+  /users/me/im-bindings/{provider}:
+    parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: { type: string, enum: [feishu, wecom, qq, wechat-clawbot] }
+    put:
+      operationId: upsertImBinding
+      tags: [Users]
+      summary: 绑定或更新当前账号的 IM 机器人（飞书 / 企业微信 / QQ）
+      description: |
+        配置仅属于当前账号并按账号加密保存，互不可见。wechat-clawbot 需使用扫码接口绑定，
+        对此路径 PUT 会返回 400 VALIDATION_ERROR。请求体按 provider 分别校验。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/FeishuImConfigRequest'
+                - $ref: '#/components/schemas/WecomImConfigRequest'
+                - $ref: '#/components/schemas/QqImConfigRequest'
+      responses:
+        '200':
+          description: 已保存的绑定（不含密钥）
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImBinding' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '429': { $ref: '#/components/responses/Problem429' }
+    patch:
+      operationId: setImBindingEnabled
+      tags: [Users]
+      summary: 启用或停用当前账号的 IM 机器人绑定
+      description: 微信 ClawBot 处于 NEEDS_RELOGIN 时启用会返回 409 IM_CLAWBOT_TOKEN_EXPIRED。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImBindingEnabledRequest' }
+      responses:
+        '200':
+          description: 更新后的绑定
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImBinding' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
+    delete:
+      operationId: deleteImBinding
+      tags: [Users]
+      summary: 解绑当前账号的 IM 机器人
+      responses:
+        '204':
+          description: 已解绑
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
+
+  /users/me/im-bindings/{provider}/test:
+    parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: { type: string, enum: [feishu, wecom, qq, wechat-clawbot] }
+    post:
+      operationId: testImBinding
+      tags: [Users]
+      summary: 向当前账号绑定的 IM 机器人发送测试消息
+      description: |
+        实际调用对应平台接口；限流 10 次/分钟。
+        失败返回 422 IM_CLAWBOT_NOT_ACTIVATED / 409 IM_CLAWBOT_TOKEN_EXPIRED / 502 IM_DELIVERY_FAILED。
+      responses:
+        '200':
+          description: 测试消息已发送
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImBindingTestResult' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
+        '422': { $ref: '#/components/responses/Problem422' }
+        '429': { $ref: '#/components/responses/Problem429' }
+        '502': { $ref: '#/components/responses/Problem502' }
+
+  /users/me/im-bindings/wechat-clawbot/qr:
+    post:
+      operationId: startWechatClawbotQr
+      tags: [Users]
+      summary: 生成微信 ClawBot 扫码绑定二维码
+      description: 调用 iLink 官方 get_bot_qrcode（bot_type=3）；限流 10 次/分钟，会话 5 分钟内有效。
+      responses:
+        '200':
+          description: 二维码会话
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClawbotQrSession' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '429': { $ref: '#/components/responses/Problem429' }
+        '502': { $ref: '#/components/responses/Problem502' }
+    get:
+      operationId: getWechatClawbotQrStatus
+      tags: [Users]
+      summary: 查询当前账号的微信 ClawBot 扫码会话状态
+      responses:
+        '200':
+          description: 二维码会话状态（wait/scanned/need_verifycode/verify_code_blocked/expired/confirmed/error）
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClawbotQrSession' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '410': { $ref: '#/components/responses/Problem410' }
+
+  /users/me/im-bindings/wechat-clawbot/qr/verify-code:
+    post:
+      operationId: submitWechatClawbotVerifyCode
+      tags: [Users]
+      summary: 提交微信 ClawBot 手机端显示的数字配对码
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClawbotVerifyCodeRequest' }
+      responses:
+        '200':
+          description: 已提交，继续轮询扫码状态
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClawbotQrSession' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '410': { $ref: '#/components/responses/Problem410' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1876,6 +2025,11 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     Problem409:
       description: 状态冲突
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Problem410:
+      description: 资源已过期
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -3133,3 +3287,89 @@ components:
         source: { type: string, enum: [ai, local] }
         model: { type: string }
         notice: { type: string }
+
+    ImProvider:
+      type: string
+      enum: [FEISHU, WECOM, QQ, WECHAT_CLAWBOT]
+    ImBindingStatus:
+      type: string
+      enum: [ACTIVE, PENDING_ACTIVATION, NEEDS_RELOGIN]
+    ImBinding:
+      type: object
+      required:
+        [provider, enabled, status, targetHint, lastErrorCode, lastErrorAt,
+         lastDeliveredAt, createdAt, updatedAt]
+      properties:
+        provider: { $ref: '#/components/schemas/ImProvider' }
+        enabled: { type: boolean }
+        status: { $ref: '#/components/schemas/ImBindingStatus' }
+        targetHint: { type: string, description: 固定展示文案，不含任何密钥片段 }
+        lastErrorCode: { type: [string, 'null'] }
+        lastErrorAt: { type: [string, 'null'], format: date-time }
+        lastDeliveredAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ImBindingList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ImBinding' }
+    FeishuImConfigRequest:
+      type: object
+      required: [webhookUrl]
+      additionalProperties: false
+      properties:
+        webhookUrl:
+          type: string
+          format: uri
+          pattern: '^https://(open\.feishu\.cn|open\.larksuite\.com)/open-apis/bot/v2/hook/.+$'
+          description: 飞书 / Lark 群自定义机器人 Webhook
+        secret: { type: string, minLength: 1, maxLength: 200, description: 签名密钥（可选） }
+    WecomImConfigRequest:
+      type: object
+      required: [webhookUrl]
+      additionalProperties: false
+      properties:
+        webhookUrl:
+          type: string
+          format: uri
+          pattern: '^https://qyapi\.weixin\.qq\.com/cgi-bin/webhook/send\?.*key=.+$'
+          description: 企业微信群机器人 Webhook
+    QqImConfigRequest:
+      type: object
+      required: [appId, appSecret, targetType, targetId]
+      additionalProperties: false
+      properties:
+        appId: { type: string, minLength: 1, maxLength: 64 }
+        appSecret: { type: string, minLength: 1, maxLength: 128 }
+        targetType: { type: string, enum: [user, group] }
+        targetId: { type: string, minLength: 1, maxLength: 128, description: user_openid 或 group_openid }
+    ImBindingEnabledRequest:
+      type: object
+      required: [enabled]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+    ImBindingTestResult:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+    ClawbotQrSession:
+      type: object
+      required: [status, qrcodeUrl, message, expiresInSeconds]
+      properties:
+        status:
+          type: string
+          enum: [wait, scanned, need_verifycode, verify_code_blocked, expired, confirmed, error]
+        qrcodeUrl: { type: [string, 'null'], description: 二维码内容（用于前端渲染二维码或复制链接） }
+        message: { type: [string, 'null'] }
+        expiresInSeconds: { type: integer, minimum: 0 }
+    ClawbotVerifyCodeRequest:
+      type: object
+      required: [verifyCode]
+      additionalProperties: false
+      properties:
+        verifyCode: { type: string, pattern: '^[0-9]{4,8}$' }

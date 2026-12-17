@@ -73,22 +73,23 @@ teamflow/
 
 ## 3. 后端模块与职责
 
-| 模块          | 职责                                          | 关键实现                                                                      |
-| ------------- | --------------------------------------------- | ----------------------------------------------------------------------------- |
-| Auth          | 注册/登录/刷新/登出；JWT 签发                 | scrypt 密码哈希；Refresh Token 哈希存储 + 轮换；Cookie `tf_refresh`           |
-| Users         | 当前用户资料、我的任务                        | `PATCH /users/me`；跨项目任务聚合查询                                         |
-| Projects      | 项目 CRUD、归档、看板聚合查询                 | 创建事务含默认列；归档拦截写操作                                              |
-| Members       | 邀请、接受、角色、权限覆盖                    | 邀请 token 哈希；OWNER 不变量；覆盖键校验                                     |
-| Permissions   | 权限目录、有效权限计算、守卫                  | `@RequirePermission()` + `PermissionGuard`；项目上下文解析                    |
-| Tasks         | 任务 CRUD、移动（分数索引）                   | `positionBetween(prev, next)`；完成态联动；Redis 事件发布                     |
-| Assignments   | 任务负责人推荐（规则评分 + 可选 AI 排序）     | 只读任务/成员/负载；纯函数评分；不写库；限流 10 次/分钟                       |
-| Comments      | 评论 CRUD、@解析                              | TipTap JSON → 文本/mentions；软删除                                           |
-| Attachments   | 上传/下载/删除                                | `FileInterceptor` 流式写 MinIO；魔数校验；签名 URL                            |
-| Notifications | 列表/未读/已读、创建（队列消费）              | dedupeKey 唯一索引；批量已读                                                  |
-| Activities    | 时间线查询、事件写入                          | 游标分页 `(createdAt,id)`                                                     |
-| Reports       | 周报生成与查询；周期报告实时汇总              | upsert `(projectId, weekStart)`；周期报告复用同一采集器，按需计算不落库       |
-| Realtime      | Hocuspocus 独立端口(1235)、Yjs 投影、presence | onAuthenticate 校验 JWT+成员；readOnly 客户端；文档从 DB 重建；Redis 订阅注入 |
-| Queues        | `notifications`、`automation`、`reports`      | 幂等 jobId；重试退避；优雅关闭                                                |
+| 模块          | 职责                                          | 关键实现                                                                                                                                |
+| ------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth          | 注册/登录/刷新/登出；JWT 签发                 | scrypt 密码哈希；Refresh Token 哈希存储 + 轮换；Cookie `tf_refresh`                                                                     |
+| Users         | 当前用户资料、我的任务                        | `PATCH /users/me`；跨项目任务聚合查询                                                                                                   |
+| Projects      | 项目 CRUD、归档、看板聚合查询                 | 创建事务含默认列；归档拦截写操作                                                                                                        |
+| Members       | 邀请、接受、角色、权限覆盖                    | 邀请 token 哈希；OWNER 不变量；覆盖键校验                                                                                               |
+| Permissions   | 权限目录、有效权限计算、守卫                  | `@RequirePermission()` + `PermissionGuard`；项目上下文解析                                                                              |
+| Tasks         | 任务 CRUD、移动（分数索引）                   | `positionBetween(prev, next)`；完成态联动；Redis 事件发布                                                                               |
+| Assignments   | 任务负责人推荐（规则评分 + 可选 AI 排序）     | 只读任务/成员/负载；纯函数评分；不写库；限流 10 次/分钟                                                                                 |
+| Comments      | 评论 CRUD、@解析                              | TipTap JSON → 文本/mentions；软删除                                                                                                     |
+| Attachments   | 上传/下载/删除                                | `FileInterceptor` 流式写 MinIO；魔数校验；签名 URL                                                                                      |
+| Notifications | 列表/未读/已读、创建（队列消费）              | dedupeKey 唯一索引；批量已读                                                                                                            |
+| Activities    | 时间线查询、事件写入                          | 游标分页 `(createdAt,id)`                                                                                                               |
+| Reports       | 周报生成与查询；周期报告实时汇总              | upsert `(projectId, weekStart)`；周期报告复用同一采集器，按需计算不落库                                                                 |
+| Realtime      | Hocuspocus 独立端口(1235)、Yjs 投影、presence | onAuthenticate 校验 JWT+成员；readOnly 客户端；文档从 DB 重建；Redis 订阅注入                                                           |
+| Queues        | `notifications`、`automation`、`reports`      | 幂等 jobId；重试退避；优雅关闭                                                                                                          |
+| IM            | 账号级 IM 机器人绑定与通知推送                | `user_im_bindings`（AES-256-GCM 按账号隔离）；飞书/企微/QQ 适配器 + 微信 ClawBot iLink 扫码/长轮询；站内通知创建后异步 best-effort 推送 |
 
 ### 3.1 请求处理管线
 

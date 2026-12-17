@@ -142,9 +142,7 @@ export const createInviteSchema = z
   .strict();
 export type CreateInviteInput = z.infer<typeof createInviteSchema>;
 
-export const inviteTokenSchema = z
-  .object({ token: z.string().trim().min(1).max(512) })
-  .strict();
+export const inviteTokenSchema = z.object({ token: z.string().trim().min(1).max(512) }).strict();
 export type InviteTokenInput = z.infer<typeof inviteTokenSchema>;
 
 export const updateMemberSchema = z
@@ -382,9 +380,7 @@ export const reportsQuerySchema = z
   .strict();
 export type ReportsQuery = z.infer<typeof reportsQuerySchema>;
 
-const reportDateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式必须为 YYYY-MM-DD');
+const reportDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式必须为 YYYY-MM-DD');
 const reportPeriodSchema = z.enum(['daily', 'weekly']);
 const reportScopeSchema = z.enum(['team', 'member']);
 
@@ -430,6 +426,63 @@ export const deleteColumnQuerySchema = z
   })
   .strict();
 export type DeleteColumnQuery = z.infer<typeof deleteColumnQuerySchema>;
+
+const feishuWebhookUrlSchema = z
+  .string()
+  .trim()
+  .max(512)
+  .regex(
+    /^https:\/\/(?:open\.feishu\.cn|open\.larksuite\.com)\/open-apis\/bot\/v2\/hook\/[^\s?#]+$/,
+    'Webhook 必须为飞书自定义机器人地址（https://open.feishu.cn/open-apis/bot/v2/hook/…）',
+  );
+
+export const feishuImConfigSchema = z
+  .object({
+    webhookUrl: feishuWebhookUrlSchema,
+    secret: z.string().trim().min(1).max(200).optional(),
+  })
+  .strict();
+export type FeishuImConfigInput = z.infer<typeof feishuImConfigSchema>;
+
+const wecomWebhookUrlSchema = z
+  .string()
+  .trim()
+  .max(512)
+  .regex(
+    /^https:\/\/qyapi\.weixin\.qq\.com\/cgi-bin\/webhook\/send\?(?:[^#\s]*&)?key=[^&#\s]+(?:&[^#\s]*)?$/,
+    'Webhook 必须为企业微信群机器人地址（https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…）',
+  );
+
+export const wecomImConfigSchema = z.object({ webhookUrl: wecomWebhookUrlSchema }).strict();
+export type WecomImConfigInput = z.infer<typeof wecomImConfigSchema>;
+
+export const qqImConfigSchema = z
+  .object({
+    appId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .regex(/^[A-Za-z0-9_-]+$/, 'AppID 格式不正确'),
+    appSecret: z.string().trim().min(1).max(128),
+    targetType: z.enum(['user', 'group']),
+    targetId: z.string().trim().min(1).max(128).regex(/^\S+$/, '目标 OpenID 不能包含空白字符'),
+  })
+  .strict();
+export type QqImConfigInput = z.infer<typeof qqImConfigSchema>;
+
+export const imBindingEnabledSchema = z.object({ enabled: z.boolean() }).strict();
+export type ImBindingEnabledInput = z.infer<typeof imBindingEnabledSchema>;
+
+export const wechatClawbotVerifyCodeSchema = z
+  .object({
+    verifyCode: z
+      .string()
+      .trim()
+      .regex(/^\d{4,8}$/, '请输入微信显示的数字配对码'),
+  })
+  .strict();
+export type WechatClawbotVerifyCodeInput = z.infer<typeof wechatClawbotVerifyCodeSchema>;
 
 export const roleSchema = z.enum(PROJECT_ROLES);
 export type Role = z.infer<typeof roleSchema>;

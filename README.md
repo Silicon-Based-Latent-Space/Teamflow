@@ -24,6 +24,7 @@
 - 自动化：逾期/到期通知、本周实时汇总、周报快照与 Markdown 导出、时间线 CSV 导出、通知偏好、SSE 实时收件箱
 - AI（可选）：任务智能拆解与分工建议（预览/编辑后创建）、负责人推荐排序、报告叙述、周报邮件智能撰写；未配置模型时透明回退本地规则，不自动指派或创建任务
 - 智能邮件（可选）：腾讯 Agent Mail 发送周报，页面内预览+确认后发送，默认关闭、不自动群发
+- 账号级 IM 机器人：每个账号可独立绑定飞书 / 企业微信 / QQ 机器人 / 微信 ClawBot（配置按账号加密隔离、仅本人可见），站内通知、逾期提醒与周报摘要推送到自己的机器人，支持测试发送与启停
 - 安全与治理：JWT 轮换、17 项细粒度权限、上传校验、通知去重、审计时间线
 
 ## 文档
@@ -61,19 +62,21 @@ pnpm dev
 
 ### 关键环境变量
 
-| 变量                            | 说明                                                                 |
-| ------------------------------- | -------------------------------------------------------------------- |
-| `JWT_SECRET`                    | Access/Refresh/下载签名密钥，≥32 字符；生产必须使用唯一随机值         |
-| `COOKIE_SECURE`                 | Refresh Cookie 是否带 Secure；生产 HTTPS 设为 `true`                 |
-| `CORS_ORIGINS`                  | 允许的前端来源，逗号分隔                                             |
-| `TRUST_PROXY`                   | 反向代理层数；直连 API 为 `0`，经 Nginx/负载均衡为 `1`               |
-| `ENABLE_REALTIME` / `ENABLE_JOBS` | 是否启用实时服务 / 后台任务（单进程开发默认都开）                    |
-| `WORKER_ONLY`                   | 仅运行后台任务、不对外提供 HTTP/实时服务                             |
-| `METRICS_TOKEN`                 | 可选；设置后 `/metrics` 需要 Bearer token，未设置时仅允许内网访问     |
-| `HEALTH_DETAILS`                | 生产 `/health` 是否返回 DB/Redis/版本细节（默认只返回 status）        |
-| `ALLOW_DEMO_SEED`               | 生产执行 `db:seed` 必须显式设为 `true`（会创建固定密码演示账号）      |
+| 变量                              | 说明                                                              |
+| --------------------------------- | ----------------------------------------------------------------- |
+| `JWT_SECRET`                      | Access/Refresh/下载签名密钥，≥32 字符；生产必须使用唯一随机值     |
+| `COOKIE_SECURE`                   | Refresh Cookie 是否带 Secure；生产 HTTPS 设为 `true`              |
+| `CORS_ORIGINS`                    | 允许的前端来源，逗号分隔                                          |
+| `TRUST_PROXY`                     | 反向代理层数；直连 API 为 `0`，经 Nginx/负载均衡为 `1`            |
+| `ENABLE_REALTIME` / `ENABLE_JOBS` | 是否启用实时服务 / 后台任务（单进程开发默认都开）                 |
+| `WORKER_ONLY`                     | 仅运行后台任务、不对外提供 HTTP/实时服务                          |
+| `METRICS_TOKEN`                   | 可选；设置后 `/metrics` 需要 Bearer token，未设置时仅允许内网访问 |
+| `HEALTH_DETAILS`                  | 生产 `/health` 是否返回 DB/Redis/版本细节（默认只返回 status）    |
+| `ALLOW_DEMO_SEED`                 | 生产执行 `db:seed` 必须显式设为 `true`（会创建固定密码演示账号）  |
 
 生产数据库迁移使用 `pnpm --filter @teamflow/api db:deploy`（不要用 `db:migrate`）。
+
+IM 机器人绑定（账号设置 → IM 机器人推送）的配置与微信 ClawBot 会话状态以 AES-256-GCM 加密入库，密钥由 `JWT_SECRET` 派生：轮换 `JWT_SECRET` 后需要重新绑定。升级后先执行一次 `pnpm --filter @teamflow/api db:deploy` 创建 `user_im_bindings` 表；微信 ClawBot 绑定后需在微信里给机器人发送任意一条消息以激活推送。
 
 演示账号（seed 后）：`alice@example.com` / `Passw0rd!`、`bob@example.com` / `Passw0rd!`。
 

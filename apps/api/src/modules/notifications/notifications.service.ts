@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { DomainError } from '../../common/domain-error';
 import { decodeCursor, encodeCursor } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
+import { ImDeliveryService } from '../im/im-delivery.service';
 import { NotificationEventsService } from './notification-events.service';
 
 export interface NotificationInput {
@@ -18,6 +19,7 @@ export class NotificationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly events: NotificationEventsService,
+    private readonly imDelivery: ImDeliveryService,
   ) {}
 
   async createMany(entries: NotificationInput[]): Promise<void> {
@@ -45,6 +47,15 @@ export class NotificationsService {
     });
     for (const notification of created) {
       this.events.emit(notification.userId, this.serialize(notification));
+    }
+    if (created.length > 0) {
+      void this.imDelivery.dispatch(
+        created.map((notification) => ({
+          userId: notification.userId,
+          type: notification.type,
+          payload: notification.payload,
+        })),
+      );
     }
   }
 

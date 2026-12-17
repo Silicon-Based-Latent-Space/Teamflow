@@ -38,6 +38,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NotificationPreferencesDialog } from '@/features/notifications/notification-preferences-dialog';
 import { prepareAvatar } from '@/features/settings/avatar';
+import { ImBindingsCard } from '@/features/settings/im-bindings-card';
 
 function passwordErrorText(error: unknown): string {
   if (error instanceof ApiError) {
@@ -440,6 +441,8 @@ function AccountSettingsContent({
           </CardContent>
         </Card>
       </div>
+
+      <ImBindingsCard />
 
       <NotificationPreferencesDialog open={preferencesOpen} onOpenChange={setPreferencesOpen} />
     </div>

@@ -16,6 +16,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard';
 import { CommentsModule } from './modules/comments/comments.module';
 import { EventsModule } from './modules/events/events.module';
+import { ImModule } from './modules/im/im.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { MembersModule } from './modules/members/members.module';
 import { HttpMetricsInterceptor } from './modules/metrics/metrics.controller';
@@ -108,6 +109,7 @@ import { RedisModule } from './redis/redis.module';
     StorageModule,
     ActivitiesModule,
     NotificationsModule,
+    ImModule,
     ProjectsModule,
     MembersModule,
     TasksModule,

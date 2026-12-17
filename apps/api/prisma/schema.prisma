@@ -44,6 +44,19 @@ enum NotificationType {
   INVITE
 }
 
+enum ImProvider {
+  FEISHU
+  WECOM
+  QQ
+  WECHAT_CLAWBOT
+}
+
+enum ImBindingStatus {
+  ACTIVE
+  PENDING_ACTIVATION
+  NEEDS_RELOGIN
+}
+
 enum ActivityType {
   PROJECT_CREATED
   PROJECT_UPDATED
@@ -100,6 +113,7 @@ model User {
   commentReactions        CommentReaction[]
   taskWatchers            TaskWatcher[]
   notificationPreferences NotificationPreference[]
+  imBindings              UserImBinding[]
   createdTaskDependencies TaskDependency[]
 
   @@map("users")
@@ -312,6 +326,29 @@ model NotificationPreference {
 
   @@unique([userId, type])
   @@map("notification_preferences")
+}
+
+/// 每个账号独立的 IM 机器人绑定；config/state 均为 AES-256-GCM 加密后的 JSON。
+model UserImBinding {
+  id              String          @id @default(cuid())
+  userId          String          @map("user_id")
+  provider        ImProvider
+  enabled         Boolean         @default(true)
+  status          ImBindingStatus @default(ACTIVE)
+  configCipher    String          @map("config_cipher")
+  stateCipher     String?         @map("state_cipher")
+  targetHint      String          @map("target_hint")
+  lastErrorCode   String?         @map("last_error_code")
+  lastErrorAt     DateTime?       @map("last_error_at") @db.Timestamptz(3)
+  lastDeliveredAt DateTime?       @map("last_delivered_at") @db.Timestamptz(3)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+  @@index([provider, enabled])
+  @@map("user_im_bindings")
 }
 
 model Attachment {
