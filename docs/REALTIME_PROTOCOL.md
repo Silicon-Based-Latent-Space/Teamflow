@@ -107,17 +107,17 @@ type Presence = {
 }
 ```
 
-| type                     | 触发              | 注入 Yjs 的 payload                                       |
-| ------------------------ | ----------------- | --------------------------------------------------------- |
-| `task.created`           | 创建任务          | `{ taskId, columnId, position }`                          |
-| `task.moved`             | 移动任务          | `{ taskId, columnId, position, completedAt }`             |
-| `task.updated`           | 字段更新          | `{ taskId }`（写入 `meta.lastEvent`，客户端刷新详情缓存） |
-| `task.deleted`           | 删除任务          | `{ taskId }`                                              |
-| `column.created`         | 新建列            | `{ columnId, position }`                                  |
-| `column.updated`         | 改名/完成态       | `{ columnId }`（写入 `meta.lastEvent`）                   |
-| `column.moved`           | 列排序            | `{ columnId, position }`                                  |
-| `column.deleted`         | 删除列            | `{ columnId }`                                            |
-| `project.member.changed` | 成员移除/角色变更 | `{ projectId, userId? }`                                  |
+| type                     | 触发                                               | 注入 Yjs 的 payload                                                                               |
+| ------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `task.created`           | 创建任务                                           | `{ taskId, columnId, position }`                                                                  |
+| `task.moved`             | 移动任务                                           | `{ taskId, columnId, position, completedAt }`                                                     |
+| `task.updated`           | 字段更新；评论/回复/表情回应、子任务、附件的写操作 | `{ taskId }`（写入 `meta.lastEvent`，客户端刷新任务详情、评论、子任务、附件、任务活动与看板缓存） |
+| `task.deleted`           | 删除任务                                           | `{ taskId }`                                                                                      |
+| `column.created`         | 新建列                                             | `{ columnId, position }`                                                                          |
+| `column.updated`         | 改名/完成态                                        | `{ columnId }`（写入 `meta.lastEvent`）                                                           |
+| `column.moved`           | 列排序                                             | `{ columnId, position }`                                                                          |
+| `column.deleted`         | 删除列                                             | `{ columnId }`                                                                                    |
+| `project.member.changed` | 成员移除/角色变更                                  | `{ projectId, userId? }`                                                                          |
 
 处理规则：
 
@@ -125,7 +125,8 @@ type Presence = {
 2. 通过 `openDirectConnection(documentName, { source: 'redis-bridge' })` 获取连接并 `transact`；完成后 `disconnect({ unloadImmediately: false })` 避免频繁重建（无人连接时文档自然卸载）。
 3. 事件乱序无需特别处理：payload 携带完整目标状态（columnId+position），重复应用幂等；最终以 DB 为准。
 4. 元数据类事件（`task.updated`、`column.updated`）写入 `meta.lastEvent`；客户端观察到变化后使对应查询缓存失效（500ms 节流）。
-5. 客户端不消费 Redis，只接收 Yjs 更新。
+5. 协作动作（评论创建/回复/编辑/删除、表情回应添加/移除，子任务创建/更新/勾选完成/删除，附件上传/删除）在成功写入数据库后同样发布 `task.updated`，payload 仅 `{ taskId }`。客户端收到 `meta.lastEvent`（`task.updated` 且带 `taskId`）后，按 `taskId` 重新拉取任务详情、评论、子任务、附件与任务活动查询，并刷新当前项目看板；同一任务在 500ms 窗口内的多次事件合并为一次刷新，重复事件幂等。
+6. 客户端不消费 Redis，只接收 Yjs 更新。
 
 ## 5. 客户端流程
 

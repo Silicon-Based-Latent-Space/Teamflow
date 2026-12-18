@@ -7,6 +7,7 @@ import { DomainError } from '../../common/domain-error';
 import { decodeCursor, encodeCursor } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ActivitiesService } from '../activities/activities.service';
+import { BoardEventsService } from '../events/events.module';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AccessService } from '../permissions/access.service';
 
@@ -42,6 +43,7 @@ export class CommentsService {
     private readonly access: AccessService,
     private readonly activities: ActivitiesService,
     private readonly notifications: NotificationsService,
+    private readonly events: BoardEventsService,
   ) {}
 
   private include = {
@@ -253,6 +255,7 @@ export class CommentsService {
           payload,
         })),
     );
+    await this.events.publish(task.projectId, 'task.updated', { taskId });
     return this.serialize(comment, userId);
   }
 
@@ -304,6 +307,9 @@ export class CommentsService {
       });
       return result;
     });
+    await this.events.publish(comment.task.projectId, 'task.updated', {
+      taskId: comment.taskId,
+    });
     return this.serialize(updated, userId);
   }
 
@@ -324,6 +330,9 @@ export class CommentsService {
         type: 'COMMENT_DELETED',
         payload: { taskId: comment.taskId, commentId, excerpt: comment.bodyText.slice(0, 120) },
       });
+    });
+    await this.events.publish(comment.task.projectId, 'task.updated', {
+      taskId: comment.taskId,
     });
   }
 
@@ -390,12 +399,20 @@ export class CommentsService {
         dedupeKey: `reaction:${commentId}:${userId}:${emoji}`,
       });
     }
-    return { reactions: await this.reactionsFor(commentId, userId) };
+    const reactions = await this.reactionsFor(commentId, userId);
+    await this.events.publish(comment.task.projectId, 'task.updated', {
+      taskId: comment.task.id,
+    });
+    return { reactions };
   }
 
   async removeReaction(userId: string, commentId: string, emoji: string) {
-    await this.commentForReaction(commentId, userId);
+    const comment = await this.commentForReaction(commentId, userId);
     await this.prisma.commentReaction.deleteMany({ where: { commentId, userId, emoji } });
-    return { reactions: await this.reactionsFor(commentId, userId) };
+    const reactions = await this.reactionsFor(commentId, userId);
+    await this.events.publish(comment.task.projectId, 'task.updated', {
+      taskId: comment.task.id,
+    });
+    return { reactions };
   }
 }

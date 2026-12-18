@@ -5,6 +5,7 @@ import path from 'node:path';
 import { DomainError } from '../../common/domain-error';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ActivitiesService } from '../activities/activities.service';
+import { BoardEventsService } from '../events/events.module';
 import { AccessService } from '../permissions/access.service';
 import { StorageService } from '../storage/storage.service';
 
@@ -109,6 +110,7 @@ export class AttachmentsService {
     private readonly access: AccessService,
     private readonly activities: ActivitiesService,
     private readonly storage: StorageService,
+    private readonly events: BoardEventsService,
   ) {}
 
   private validateFile(fileName: string, buffer: Buffer): { extension: string; mime: string } {
@@ -189,6 +191,7 @@ export class AttachmentsService {
       });
       return created;
     });
+    await this.events.publish(task.projectId, 'task.updated', { taskId });
     return this.serialize(attachment);
   }
 
@@ -244,6 +247,9 @@ export class AttachmentsService {
         type: 'ATTACHMENT_DELETED',
         payload: { taskId: attachment.task.id, attachmentId, fileName: attachment.fileName },
       });
+    });
+    await this.events.publish(attachment.task.projectId, 'task.updated', {
+      taskId: attachment.task.id,
     });
     await this.storage.delete(attachment.objectKey);
   }

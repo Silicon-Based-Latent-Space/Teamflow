@@ -4,6 +4,7 @@ import type { CreateSubtaskInput, UpdateSubtaskInput } from '@teamflow/shared/sc
 import { DomainError } from '../../common/domain-error';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ActivitiesService } from '../activities/activities.service';
+import { BoardEventsService } from '../events/events.module';
 import { AccessService } from '../permissions/access.service';
 
 @Injectable()
@@ -12,6 +13,7 @@ export class SubtasksService {
     private readonly prisma: PrismaService,
     private readonly access: AccessService,
     private readonly activities: ActivitiesService,
+    private readonly events: BoardEventsService,
   ) {}
 
   private serialize(subtask: {
@@ -98,6 +100,7 @@ export class SubtasksService {
       });
       return created;
     });
+    await this.events.publish(task.projectId, 'task.updated', { taskId });
     return this.serialize(subtask);
   }
 
@@ -142,6 +145,9 @@ export class SubtasksService {
       });
       return result;
     });
+    await this.events.publish(subtask.task.projectId, 'task.updated', {
+      taskId: subtask.taskId,
+    });
     return this.serialize(updated);
   }
 
@@ -162,6 +168,9 @@ export class SubtasksService {
           changes: { subtaskId, action: 'subtask_deleted', subtaskTitle: subtask.title },
         },
       });
+    });
+    await this.events.publish(subtask.task.projectId, 'task.updated', {
+      taskId: subtask.taskId,
     });
   }
 }
