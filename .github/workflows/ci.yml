@@ -4,14 +4,25 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DATABASE_URL: postgresql://teamflow:teamflow@localhost:5432/teamflow?schema=public
+  REDIS_URL: redis://localhost:6379
+  JWT_SECRET: ci-secret-at-least-32-characters-long!!
+  CORS_ORIGINS: http://localhost:3000
+
 jobs:
   quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -35,11 +46,6 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=10
-    env:
-      DATABASE_URL: postgresql://teamflow:teamflow@localhost:5432/teamflow?schema=public
-      REDIS_URL: redis://localhost:6379
-      JWT_SECRET: ci-secret-at-least-32-characters-long!!
-      CORS_ORIGINS: http://localhost:3000
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -72,3 +78,82 @@ jobs:
         run: pnpm --filter @teamflow/api db:deploy
       - name: API e2e tests
         run: pnpm --filter @teamflow/api test:e2e
+
+  web-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: teamflow
+          POSTGRES_PASSWORD: teamflow
+          POSTGRES_DB: teamflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U teamflow -d teamflow"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      APP_URL: http://localhost:3000
+      COOKIE_SECURE: 'false'
+      STORAGE_DRIVER: local
+      ENABLE_JOBS: 'false'
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      NEXT_PUBLIC_WS_URL: ws://localhost:1235
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build shared
+        run: pnpm --filter @teamflow/shared build
+      - name: Prisma generate
+        run: pnpm --filter @teamflow/api db:generate
+      - name: Migrate and seed demo data
+        run: |
+          pnpm --filter @teamflow/api db:deploy
+          pnpm --filter @teamflow/api db:seed
+      - name: Build
+        run: pnpm build
+      - name: Install Playwright Chromium
+        run: pnpm --filter @teamflow/web exec playwright install --with-deps chromium
+      - name: Start API and web servers
+        run: |
+          pnpm --filter @teamflow/api start > /tmp/teamflow-api.log 2>&1 &
+          pnpm --filter @teamflow/web start > /tmp/teamflow-web.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:4000/api/v1/health >/dev/null 2>&1 \
+              && curl -fsS http://localhost:3000/login >/dev/null 2>&1; then
+              echo "Servers are ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Servers failed to start"
+          tail -50 /tmp/teamflow-api.log || true
+          tail -50 /tmp/teamflow-web.log || true
+          exit 1
+      - name: Web e2e tests
+        run: pnpm --filter @teamflow/web test:e2e

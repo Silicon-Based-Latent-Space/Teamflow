@@ -1,0 +1,7 @@
+# 默认由维护者评审；新增模块负责人时在对应路径下补充 @用户 或 @组织/团队
+* @Y1X1n
+
+/.github/ @Y1X1n
+/docs/ @Y1X1n
+/apps/api/prisma/ @Y1X1n
+/apps/api/src/modules/im/ @Y1X1n

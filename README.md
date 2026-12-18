@@ -1,5 +1,7 @@
 # TeamFlow
 
+[![CI](https://github.com/Silicon-Based-Latent-Space/Teamflow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Silicon-Based-Latent-Space/Teamflow/actions/workflows/ci.yml)
+
 面向学生团队、社团与小型工作室的实时项目协作平台：实时看板、细粒度权限、事件驱动自动化（逾期提醒 / 活动时间线 / 周报）。
 
 ## 功能概览
@@ -160,3 +162,10 @@ docker compose up --build -d
 | `pnpm lint / typecheck / test` | 质量门禁                    |
 | `pnpm openapi:lint`            | 校验契约                    |
 | `pnpm db:migrate / db:seed`    | 数据库迁移 / 种子           |
+
+## 参与贡献
+
+- 贡献流程、分支与 PR 规范：[CONTRIBUTING.md](./CONTRIBUTING.md)
+- 安全漏洞报告：[SECURITY.md](./SECURITY.md)
+- 编码约束、Definition of Done 与评审清单：[docs/DEV_CONSTRAINTS.md](./docs/DEV_CONSTRAINTS.md)
+- 缺陷与需求请使用仓库的 Issue 模板；PR 请填写模板并关联 Issue，CI 的 `quality` 与 `web-e2e` 需全部通过

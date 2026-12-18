@@ -1,0 +1,68 @@
+name: 缺陷报告
+description: 报告一个可复现的缺陷（Crash、错误行为、数据不一致等）
+title: 'bug: '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先搜索是否已有相同 Issue。安全问题请勿在此公开，改用仓库的私密漏洞报告（见 SECURITY.md）。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 现象描述
+      description: 实际发生了什么？期望的行为是什么？
+      placeholder: 实际……；期望……
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 提供最小可复现步骤、涉及的项目/任务/角色或请求示例
+      placeholder: |
+        1. 以 xxx 角色登录
+        2. 打开……
+        3. 点击……
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      multiple: true
+      options:
+        - 看板 / 实时协作
+        - 任务 / 评论 / 附件
+        - 权限 / 成员 / 邀请
+        - 报告 / 通知 / 自动化
+        - AI / 邮件 / IM 机器人
+        - 认证 / 账号设置
+        - 移动端
+        - 部署 / CI
+        - 文档
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 本地 pnpm dev / Docker Compose / 部署环境；浏览器与系统版本
+      placeholder: 例：本地 pnpm dev，Chrome 131 / Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 日志、截图或请求 ID
+      description: 可附 requestId、控制台报错、网络响应或截图；请勿包含密钥/token
+      render: text
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / 提交
+      description: main 分支提交哈希（git rev-parse --short HEAD）或版本号
+    validations:
+      required: false

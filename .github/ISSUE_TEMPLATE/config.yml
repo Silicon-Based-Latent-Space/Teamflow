@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞（私密报告）
+    url: https://github.com/Silicon-Based-Latent-Space/Teamflow/security/advisories/new
+    about: 请勿在公开 Issue 中披露漏洞细节，通过 GitHub 私密漏洞报告提交。
+  - name: 开发文档与契约
+    url: https://github.com/Silicon-Based-Latent-Space/Teamflow/tree/main/docs
+    about: 提交前先查阅 PRD、架构设计、API 契约与开发约束。
+  - name: 贡献指南
+    url: https://github.com/Silicon-Based-Latent-Space/Teamflow/blob/main/CONTRIBUTING.md
+    about: 分支、提交、PR 流程与本地检查命令。
