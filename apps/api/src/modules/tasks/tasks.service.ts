@@ -225,6 +225,7 @@ export class TasksService {
     const role = await this.roleOf(task.projectId, task.assigneeId);
     return {
       ...this.card(task, role),
+      version: task.version,
       description: task.description ?? null,
       createdBy: { userId: task.createdBy.id, name: task.createdBy.name },
       subtasks: task.subtasks.map((subtask) => ({
@@ -530,7 +531,7 @@ export class TasksService {
 
     const nextAssign = input.assigneeId ?? null;
     await this.prisma.$transaction(async (tx) => {
-      const data: Prisma.TaskUncheckedUpdateInput = {};
+      const data: Prisma.TaskUncheckedUpdateManyInput = {};
       if (input.title !== undefined) data.title = input.title;
       if (input.description !== undefined) {
         data.description =
@@ -544,7 +545,21 @@ export class TasksService {
       if (input.actualMinutes !== undefined) data.actualMinutes = input.actualMinutes;
       if (input.recurrence !== undefined) data.recurrence = input.recurrence;
       if (input.labels !== undefined) data.labels = input.labels;
-      await tx.task.update({ where: { id: task.id }, data });
+      if (input.expectedVersion !== undefined) {
+        // 乐观并发控制：仅当版本仍与客户端读取时一致才更新，冲突时不产生任何副作用。
+        const updated = await tx.task.updateMany({
+          where: { id: task.id, version: input.expectedVersion },
+          data: { ...data, version: { increment: 1 } },
+        });
+        if (updated.count === 0) {
+          throw new DomainError('TASK_CONFLICT', 409, '任务已被他人修改，请刷新后重试');
+        }
+      } else {
+        await tx.task.update({
+          where: { id: task.id },
+          data: { ...data, version: { increment: 1 } },
+        });
+      }
       if (nextAssign) {
         await tx.taskWatcher.upsert({
           where: { taskId_userId: { taskId: task.id, userId: nextAssign } },
@@ -739,10 +754,7 @@ export class TasksService {
         where: {
           id: task.id,
           recurrence: { not: 'NONE' },
-          OR: [
-            { recurrenceGeneratedAt: null },
-            { recurrenceGeneratedAt: { lt: task.updatedAt } },
-          ],
+          OR: [{ recurrenceGeneratedAt: null }, { recurrenceGeneratedAt: { lt: task.updatedAt } }],
         },
         data: { recurrenceGeneratedAt: new Date() },
       });
@@ -887,11 +899,7 @@ export class TasksService {
     while (stack.length > 0) {
       const current = stack.pop()!;
       if (current === taskId) {
-        throw new DomainError(
-          'DEPENDENCY_CYCLE',
-          409,
-          '恢复任务会形成依赖循环，请先调整任务依赖',
-        );
+        throw new DomainError('DEPENDENCY_CYCLE', 409, '恢复任务会形成依赖循环，请先调整任务依赖');
       }
       if (visited.has(current)) continue;
       visited.add(current);

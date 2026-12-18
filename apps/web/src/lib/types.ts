@@ -1,4 +1,9 @@
-import type { NotificationType, ProjectRole, TaskPriority, TaskRecurrence } from '@teamflow/shared/enums';
+import type {
+  NotificationType,
+  ProjectRole,
+  TaskPriority,
+  TaskRecurrence,
+} from '@teamflow/shared/enums';
 
 export interface User {
   id: string;
@@ -107,6 +112,7 @@ export interface TaskDependencyRef {
 }
 
 export interface TaskDetail extends TaskCard {
+  version: number;
   description: Record<string, unknown> | null;
   createdBy: { userId: string; name: string };
   subtasks: Subtask[];

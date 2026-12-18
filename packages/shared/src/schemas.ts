@@ -213,6 +213,7 @@ export const updateTaskSchema = z
     actualMinutes: estimateMinutesSchema.nullable().optional(),
     recurrence: z.enum(TASK_RECURRENCES).optional(),
     labels: labelsSchema.optional(),
+    expectedVersion: z.number().int().min(0).optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, '至少提供一个字段');

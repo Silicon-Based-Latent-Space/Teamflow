@@ -90,15 +90,15 @@
 
 ### Tasks
 
-| 方法   | 路径                          | 所需权限                                  | 说明                         |
-| ------ | ----------------------------- | ----------------------------------------- | ---------------------------- |
-| POST   | `/projects/{projectId}/tasks` | `task:create`                             | 创建任务（缺省第一列/末尾）  |
-| GET    | `/tasks/{taskId}`             | 成员                                      | 任务详情                     |
-| PATCH  | `/tasks/{taskId}`             | `task:update`；改负责人另需 `task:assign` | 更新字段                     |
-| PATCH  | `/tasks/{taskId}/move`        | `task:move`                               | 移动列/排序                  |
-| DELETE | `/tasks/{taskId}`             | `task:delete`                             | 软删除                       |
-| GET    | `/projects/{projectId}/trash` | `task:delete`                             | 回收站，全部已删除任务       |
-| POST   | `/tasks/{taskId}/restore`     | `task:delete`                             | 恢复任务到原列末尾，依赖保留 |
+| 方法   | 路径                          | 所需权限                                  | 说明                             |
+| ------ | ----------------------------- | ----------------------------------------- | -------------------------------- |
+| POST   | `/projects/{projectId}/tasks` | `task:create`                             | 创建任务（缺省第一列/末尾）      |
+| GET    | `/tasks/{taskId}`             | 成员                                      | 任务详情                         |
+| PATCH  | `/tasks/{taskId}`             | `task:update`；改负责人另需 `task:assign` | 更新字段（支持 expectedVersion） |
+| PATCH  | `/tasks/{taskId}/move`        | `task:move`                               | 移动列/排序                      |
+| DELETE | `/tasks/{taskId}`             | `task:delete`                             | 软删除                           |
+| GET    | `/projects/{projectId}/trash` | `task:delete`                             | 回收站，全部已删除任务           |
+| POST   | `/tasks/{taskId}/restore`     | `task:delete`                             | 恢复任务到原列末尾，依赖保留     |
 
 **回收站语义**
 
@@ -114,6 +114,13 @@
 - `beforeTaskId` 必须属于目标列，否则 `422 TASK_NOT_IN_COLUMN`；跨项目/不存在 → 404。
 - 服务端计算分数索引并事务更新；移入 `isDone=true` 列设置 `completedAt`；移出清空并记 `TASK_REOPENED`。
 - 成功后广播 WebSocket 事件（见实时协议），响应体为更新后的 TaskCard。
+
+**更新与并发语义**
+
+- `PATCH /tasks/{taskId}` 支持可选 `expectedVersion`（整数 ≥0）；携带时在事务内原子校验任务当前 `version`，匹配才更新并将 `version` 递增 1；不匹配返回 `409 TASK_CONFLICT`，且不写入活动、通知或实时事件。
+- 不传 `expectedVersion` 时保持向后兼容：直接更新并同样将 `version` 递增 1。
+- `GET /tasks/{taskId}`（以及创建/更新/复制/恢复返回的 TaskDetail）包含 `version`；`PATCH /tasks/{taskId}/move`、恢复、列变更等非字段编辑不递增 `version`。
+- 前端保存任务时携带 `expectedVersion`；收到 `TASK_CONFLICT` 后刷新最新详情与看板，并提示用户确认后重新保存（不自动用旧草稿覆盖服务端）。
 
 ### Comments
 
@@ -176,6 +183,7 @@
 - 实际工时 `actualMinutes`：边界与预计相同；`null` 表示未记录/清空；创建时可传入，复制任务时清空；编辑需 `task:update`。
 - 重复 `recurrence`：`NONE | DAILY | WEEKLY | MONTHLY`；移入完成列时在第一个未完成列末尾生成下一次任务（复制内容与负责人，顺延截止时间）；复制任务不继承。
 - `assigneeId` 必须为项目成员 → 否则 `422 ASSIGNEE_NOT_MEMBER`；`null` 表示取消指派。
+- `version`：任务字段版本号（默认 0）；每次 `PATCH /tasks/{taskId}` 成功更新字段递增 1，用于乐观并发控制（`expectedVersion`）；移动/恢复不改变版本。
 - 看板单项目最多返回 1000 个未删除任务（超出按列位置截断并在响应头 `X-Board-Truncated: true` 标记）。
 - 任务软删除后从所有列表/统计排除；详情返回 404。
 
@@ -267,50 +275,51 @@ X-Request-Id: req_01H...
 
 ## 6. 错误码表
 
-| HTTP | code                                | 含义                                        |
-| ---- | ----------------------------------- | ------------------------------------------- |
-| 400  | `VALIDATION_ERROR`                  | zod 校验失败，`errors[]` 给出字段路径       |
-| 401  | `UNAUTHORIZED`                      | 未提供/无效凭证                             |
-| 401  | `TOKEN_EXPIRED`                     | Access Token 过期（可刷新）                 |
-| 401  | `INVALID_CREDENTIALS`               | 登录邮箱或密码错误                          |
-| 401  | `REFRESH_TOKEN_INVALID`             | Refresh 无效/已轮换/已吊销                  |
-| 403  | `FORBIDDEN`                         | 缺少权限                                    |
-| 403  | `INVITE_EMAIL_MISMATCH`             | 接受邀请邮箱不一致                          |
-| 404  | `NOT_FOUND`                         | 资源不存在或无权访问（非成员统一 404）      |
-| 409  | `EMAIL_TAKEN`                       | 邮箱已注册                                  |
-| 409  | `ALREADY_MEMBER`                    | 已是项目成员                                |
-| 409  | `PROJECT_ARCHIVED`                  | 项目已归档，禁止写操作                      |
-| 409  | `OWNER_IMMUTABLE`                   | 尝试修改/移除 OWNER                         |
-| 409  | `ADMIN_CANNOT_MANAGE_ADMIN`         | ADMIN 越级管理                              |
-| 409  | `COLUMN_NOT_EMPTY`                  | 删除非空列未提供迁移目标                    |
-| 409  | `LAST_COLUMN`                       | 不允许删除最后一列                          |
-| 409  | `INVITE_USED`                       | 邀请已使用或已加入                          |
-| 409  | `TASK_BLOCKED`                      | 任务仍有未完成依赖，禁止标记完成            |
-| 409  | `DEPENDENCY_CYCLE`                  | 依赖关系会形成循环                          |
-| 409  | `IM_CLAWBOT_TOKEN_EXPIRED`          | 微信 ClawBot 凭证失效，需重新扫码绑定       |
-| 410  | `INVITE_EXPIRED` / `INVITE_REVOKED` | 邀请失效                                    |
-| 410  | `IM_CLAWBOT_QR_EXPIRED`             | 微信 ClawBot 二维码会话过期或不存在         |
-| 413  | `FILE_TOO_LARGE`                    | 文件 >10MB                                  |
-| 415  | `UNSUPPORTED_FILE_TYPE`             | MIME/魔数不在白名单                         |
-| 422  | `ASSIGNEE_NOT_MEMBER`               | 负责人非项目成员                            |
-| 422  | `TASK_NOT_IN_COLUMN`                | 移动参考任务不在目标列                      |
-| 422  | `DEPENDENCY_SELF`                   | 任务依赖自身                                |
-| 422  | `DEPENDENCY_CROSS_PROJECT`          | 跨项目依赖                                  |
-| 422  | `EMAIL_REJECTED`                    | 邮件被服务端永久拒绝（黑名单/不存在等）     |
-| 422  | `INVALID_CURRENT_PASSWORD`          | 修改密码时当前密码不正确                    |
-| 422  | `IM_CLAWBOT_NOT_ACTIVATED`          | 微信 ClawBot 尚未激活（需先给机器人发消息） |
-| 429  | `EMAIL_RATE_LIMITED`                | Agent Mail 触发限频                         |
-| 502  | `EMAIL_SEND_FAILED`                 | Agent Mail 服务或网络错误                   |
-| 502  | `IM_DELIVERY_FAILED`                | IM 机器人推送失败（平台拒绝/网络错误）      |
-| 503  | `EMAIL_NOT_CONFIGURED`              | 未启用 Agent Mail 或找不到 CLI 入口         |
-| 503  | `EMAIL_AUTH_REQUIRED`               | Agent Mail 授权失效                         |
-| 504  | `EMAIL_TIMEOUT`                     | Agent Mail 调用超时                         |
-| 422  | `ATTACHMENT_LIMIT_REACHED`          | 单任务附件达到 20 个                        |
-| 422  | `INVALID_PERMISSION_KEY`            | 覆盖包含未知权限键                          |
-| 429  | `RATE_LIMITED`                      | 触发限流                                    |
-| 500  | `INTERNAL_ERROR`                    | 未预期异常（隐藏细节）                      |
-| 503  | `STORAGE_UNAVAILABLE`               | MinIO/S3 不可用                             |
-| 503  | `QUEUE_UNAVAILABLE`                 | Redis/队列不可用（写操作回滚）              |
+| HTTP | code                                | 含义                                                 |
+| ---- | ----------------------------------- | ---------------------------------------------------- |
+| 400  | `VALIDATION_ERROR`                  | zod 校验失败，`errors[]` 给出字段路径                |
+| 401  | `UNAUTHORIZED`                      | 未提供/无效凭证                                      |
+| 401  | `TOKEN_EXPIRED`                     | Access Token 过期（可刷新）                          |
+| 401  | `INVALID_CREDENTIALS`               | 登录邮箱或密码错误                                   |
+| 401  | `REFRESH_TOKEN_INVALID`             | Refresh 无效/已轮换/已吊销                           |
+| 403  | `FORBIDDEN`                         | 缺少权限                                             |
+| 403  | `INVITE_EMAIL_MISMATCH`             | 接受邀请邮箱不一致                                   |
+| 404  | `NOT_FOUND`                         | 资源不存在或无权访问（非成员统一 404）               |
+| 409  | `EMAIL_TAKEN`                       | 邮箱已注册                                           |
+| 409  | `ALREADY_MEMBER`                    | 已是项目成员                                         |
+| 409  | `PROJECT_ARCHIVED`                  | 项目已归档，禁止写操作                               |
+| 409  | `OWNER_IMMUTABLE`                   | 尝试修改/移除 OWNER                                  |
+| 409  | `ADMIN_CANNOT_MANAGE_ADMIN`         | ADMIN 越级管理                                       |
+| 409  | `COLUMN_NOT_EMPTY`                  | 删除非空列未提供迁移目标                             |
+| 409  | `LAST_COLUMN`                       | 不允许删除最后一列                                   |
+| 409  | `INVITE_USED`                       | 邀请已使用或已加入                                   |
+| 409  | `TASK_BLOCKED`                      | 任务仍有未完成依赖，禁止标记完成                     |
+| 409  | `TASK_CONFLICT`                     | 任务版本冲突（expectedVersion 不匹配），需刷新后重试 |
+| 409  | `DEPENDENCY_CYCLE`                  | 依赖关系会形成循环                                   |
+| 409  | `IM_CLAWBOT_TOKEN_EXPIRED`          | 微信 ClawBot 凭证失效，需重新扫码绑定                |
+| 410  | `INVITE_EXPIRED` / `INVITE_REVOKED` | 邀请失效                                             |
+| 410  | `IM_CLAWBOT_QR_EXPIRED`             | 微信 ClawBot 二维码会话过期或不存在                  |
+| 413  | `FILE_TOO_LARGE`                    | 文件 >10MB                                           |
+| 415  | `UNSUPPORTED_FILE_TYPE`             | MIME/魔数不在白名单                                  |
+| 422  | `ASSIGNEE_NOT_MEMBER`               | 负责人非项目成员                                     |
+| 422  | `TASK_NOT_IN_COLUMN`                | 移动参考任务不在目标列                               |
+| 422  | `DEPENDENCY_SELF`                   | 任务依赖自身                                         |
+| 422  | `DEPENDENCY_CROSS_PROJECT`          | 跨项目依赖                                           |
+| 422  | `EMAIL_REJECTED`                    | 邮件被服务端永久拒绝（黑名单/不存在等）              |
+| 422  | `INVALID_CURRENT_PASSWORD`          | 修改密码时当前密码不正确                             |
+| 422  | `IM_CLAWBOT_NOT_ACTIVATED`          | 微信 ClawBot 尚未激活（需先给机器人发消息）          |
+| 429  | `EMAIL_RATE_LIMITED`                | Agent Mail 触发限频                                  |
+| 502  | `EMAIL_SEND_FAILED`                 | Agent Mail 服务或网络错误                            |
+| 502  | `IM_DELIVERY_FAILED`                | IM 机器人推送失败（平台拒绝/网络错误）               |
+| 503  | `EMAIL_NOT_CONFIGURED`              | 未启用 Agent Mail 或找不到 CLI 入口                  |
+| 503  | `EMAIL_AUTH_REQUIRED`               | Agent Mail 授权失效                                  |
+| 504  | `EMAIL_TIMEOUT`                     | Agent Mail 调用超时                                  |
+| 422  | `ATTACHMENT_LIMIT_REACHED`          | 单任务附件达到 20 个                                 |
+| 422  | `INVALID_PERMISSION_KEY`            | 覆盖包含未知权限键                                   |
+| 429  | `RATE_LIMITED`                      | 触发限流                                             |
+| 500  | `INTERNAL_ERROR`                    | 未预期异常（隐藏细节）                               |
+| 503  | `STORAGE_UNAVAILABLE`               | MinIO/S3 不可用                                      |
+| 503  | `QUEUE_UNAVAILABLE`                 | Redis/队列不可用（写操作回滚）                       |
 
 ## 7. 契约变更流程
 
@@ -677,3 +686,17 @@ TaskCard 新增 `subtaskTotal/subtaskDone`；TaskDetail 新增 `subtasks/watchin
 | 版本   | 日期       | 变更                                                                                       |
 | ------ | ---------- | ------------------------------------------------------------------------------------------ |
 | 1.25.0 | 2026-12-17 | 账号级 IM 机器人绑定与通知推送：飞书/企业微信/QQ/微信 ClawBot（新增 8 个端点，共 90 操作） |
+
+## 16. v1.26 任务编辑乐观并发控制
+
+- `TaskDetail` 新增 `version`（整数，默认 0）：任务字段版本号；`PATCH /tasks/{taskId}` 成功更新字段后递增 1。
+- `UpdateTaskRequest` 新增可选 `expectedVersion`（整数 ≥0）：携带时服务端在事务内原子校验版本，匹配才更新并递增 `version`；不匹配返回 `409 TASK_CONFLICT`，不写入活动/通知/事件；不传时保持向后兼容。
+- `PATCH /tasks/{taskId}/move`、恢复等非字段更新不递增 `version`。
+- 前端任务抽屉保存时携带 `expectedVersion: task.version`；遇到 `TASK_CONFLICT` 后重新拉取最新详情并刷新看板相关查询，toast 提示「任务已被他人修改，已刷新为最新内容，请确认后重新保存」，保留本地草稿不自动覆盖服务端。
+- 新增 `tasks.version` 列（迁移 `20261218130000_v1_26_task_version`）。
+
+### v1.26 版本记录
+
+| 版本   | 日期       | 变更                                                                                          |
+| ------ | ---------- | --------------------------------------------------------------------------------------------- |
+| 1.26.0 | 2026-12-18 | 任务编辑乐观并发冲突检测：`TaskDetail.version`、可选 `expectedVersion` 与 `409 TASK_CONFLICT` |

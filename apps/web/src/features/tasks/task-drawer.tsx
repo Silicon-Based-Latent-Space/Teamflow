@@ -11,12 +11,17 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { toast } from 'sonner';
-import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TASK_RECURRENCES, TASK_RECURRENCE_LABELS } from '@teamflow/shared/enums';
+import {
+  TASK_PRIORITIES,
+  TASK_PRIORITY_LABELS,
+  TASK_RECURRENCES,
+  TASK_RECURRENCE_LABELS,
+} from '@teamflow/shared/enums';
 import type { TaskPriority, TaskRecurrence } from '@teamflow/shared/enums';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { invalidateProjectSurfaces } from '@/lib/invalidate';
 import { queryKeys } from '@/lib/query-keys';
 import type { BoardData, TaskDetail } from '@/lib/types';
@@ -113,6 +118,8 @@ export function TaskDrawer({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [assignSuggestionsOpen, setAssignSuggestionsOpen] = useState(false);
+  // 版本冲突后刷新详情时保留本地未保存草稿，只更新服务端基准数据与 version。
+  const preserveDraftsRef = useRef(false);
 
   const taskQuery = useQuery<TaskDetail, Error>({
     queryKey: queryKeys.task(taskId),
@@ -148,17 +155,28 @@ export function TaskDrawer({
   }, [task, draftsFor]);
 
   useEffect(() => {
+    if (preserveDraftsRef.current) return;
     setDueDraft(toDateTimeLocalValue(task?.dueDate ?? null));
   }, [task?.dueDate]);
 
   useEffect(() => {
+    if (preserveDraftsRef.current) return;
     setEstimateDraft(toHoursDraft(task?.estimateMinutes));
     setActualDraft(toHoursDraft(task?.actualMinutes));
   }, [task?.estimateMinutes, task?.actualMinutes]);
 
+  useEffect(() => {
+    if (preserveDraftsRef.current && task) {
+      preserveDraftsRef.current = false;
+    }
+  }, [task]);
+
   const updateTask = useMutation<TaskDetail, Error, UpdateTaskPayload>({
     mutationFn: (payload) =>
-      api<TaskDetail>(`/tasks/${taskId}`, { method: 'PATCH', body: payload }),
+      api<TaskDetail>(`/tasks/${taskId}`, {
+        method: 'PATCH',
+        body: { ...payload, expectedVersion: task?.version },
+      }),
     onSuccess: (updated) => {
       queryClient.setQueryData(queryKeys.task(taskId), updated);
       queryClient.setQueryData<BoardData>(queryKeys.board(projectId), (previous) =>
@@ -172,7 +190,16 @@ export function TaskDrawer({
       toast.success('已保存');
       invalidateProjectSurfaces(queryClient, projectId);
     },
-    onError: (error) => toast.error(getErrorMessage(error)),
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'TASK_CONFLICT') {
+        preserveDraftsRef.current = true;
+        void queryClient.invalidateQueries({ queryKey: queryKeys.task(taskId) });
+        invalidateProjectSurfaces(queryClient, projectId);
+        toast.error('任务已被他人修改，已刷新为最新内容，请确认后重新保存');
+        return;
+      }
+      toast.error(getErrorMessage(error));
+    },
   });
 
   const deleteTask = useMutation<void, Error, void>({

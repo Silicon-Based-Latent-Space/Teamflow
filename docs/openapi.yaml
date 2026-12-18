@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: TeamFlow API
-  version: 1.25.0
+  version: 1.26.0
   description: |
-    TeamFlow 实时项目协作平台 REST API 契约（v1.25）。
+    TeamFlow 实时项目协作平台 REST API 契约（v1.26）。
 
     约定：
     - Base URL: `/api/v1`；认证方式除特别标注外均为 `Authorization: Bearer <accessToken>`。
@@ -791,6 +791,10 @@ paths:
       operationId: updateTask
       tags: [Tasks]
       summary: 更新任务字段（需要 task:update；修改负责人额外需要 task:assign）
+      description: |
+        部分更新任务字段。可选 `expectedVersion`：携带时按乐观并发控制原子校验任务当前版本，
+        不匹配返回 `409 TASK_CONFLICT`（不写入活动/通知/事件）；成功后 `version` 递增 1 并返回最新 TaskDetail。
+        不传 `expectedVersion` 时保持向后兼容。`move` / 恢复等非字段更新不递增 `version`。
       requestBody:
         required: true
         content:
@@ -806,7 +810,11 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
-        '409': { $ref: '#/components/responses/Problem409' }
+        '409':
+          description: 版本冲突（`TASK_CONFLICT`：`expectedVersion` 与当前任务版本不一致）或项目已归档
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Error' }
         '422': { $ref: '#/components/responses/Problem422' }
     delete:
       operationId: deleteTask
@@ -2413,8 +2421,12 @@ components:
         - $ref: '#/components/schemas/TaskCard'
         - type: object
           required:
-            [description, createdBy, subtasks, watching, watcherCount, blockedBy, blocking]
+            [version, description, createdBy, subtasks, watching, watcherCount, blockedBy, blocking]
           properties:
+            version:
+              type: integer
+              minimum: 0
+              description: 任务字段版本号；每次字段更新成功递增 1，用于乐观并发控制
             description:
               type: [object, 'null']
               description: ProseMirror JSON 文档
@@ -2524,6 +2536,10 @@ components:
           type: array
           maxItems: 5
           items: { type: string, minLength: 1, maxLength: 20 }
+        expectedVersion:
+          type: integer
+          minimum: 0
+          description: 可选乐观并发令牌；与任务当前版本不一致时返回 409 TASK_CONFLICT
     MoveTaskRequest:
       type: object
       required: [columnId]

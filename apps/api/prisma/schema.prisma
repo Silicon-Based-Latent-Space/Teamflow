@@ -224,6 +224,7 @@ model Task {
   recurrence      TaskRecurrence @default(NONE)
   recurrenceGeneratedAt DateTime? @map("recurrence_generated_at") @db.Timestamptz(3)
   labels          String[]     @default([])
+  version         Int          @default(0)
   position        String
   completedAt     DateTime?    @map("completed_at") @db.Timestamptz(3)
   deletedAt       DateTime?    @map("deleted_at") @db.Timestamptz(3)
