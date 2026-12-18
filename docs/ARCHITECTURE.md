@@ -94,7 +94,7 @@ teamflow/
 ### 3.1 请求处理管线
 
 ```
-Nginx → Nest Controller → JwtAuthGuard → PermissionGuard（需要时）
+Nginx → RequestCacheMiddleware（请求级缓存） → 路由 → JwtAuthGuard → PermissionGuard（需要时）
 → ZodValidationPipe（Query/DTO） → Service（Prisma 事务）
 → DomainEventEmitter（进程内） → Activity 写入
 → 队列（通知） / Redis（看板广播） → RFC 9457 Problem Details 过滤器 → 响应
@@ -108,16 +108,19 @@ Nginx → Nest Controller → JwtAuthGuard → PermissionGuard（需要时）
 ```mermaid
 sequenceDiagram
     participant C as Client
+    participant M as RequestCacheMiddleware
     participant G as PermissionGuard
     participant P as PermissionService
     participant DB as PostgreSQL
-    C->>G: PATCH /tasks/:id/move (JWT)
-    G->>G: 解析 projectId（任务→项目，缓存 30s）
-    G->>DB: 查询 ProjectMember + role + overrides
+    C->>M: PATCH /tasks/:id/move (JWT)
+    M->>M: AsyncLocalStorage.run(请求级缓存 Map)
+    M->>G: next()
+    G->>G: 解析 projectId（任务→项目，同一请求内复用）
+    G->>DB: 查询 ProjectMember + role + overrides（同一请求内复用）
     G->>P: effective(role, overrides, action)
     P-->>G: true/false
     alt 允许
-        G->>DB: 执行服务逻辑
+        G->>G: 执行服务逻辑（复用 request.projectAccess 与同一请求的缓存）
     else 拒绝
         G-->>C: 403 FORBIDDEN + problem details
     end
@@ -125,6 +128,7 @@ sequenceDiagram
 
 - 目录与角色预设定义在 `packages/shared/src/permissions.ts`，前后端共用。
 - 守卫支持从路由参数 `projectId`、`taskId`、`commentId`、`attachmentId`、`columnId` 解析所属项目。
+- 请求级记忆化：全局 `RequestCacheMiddleware`（`forRoutes('*')`）为每个 HTTP 请求创建独立的 `AsyncLocalStorage` 缓存，在 Guard 之前生效；`AccessService.getContext` 与 `resolveProjectId` 对相同 key 在同一请求内只查询一次数据库，后续 Service 调用（tasks/comments/members 等）直接复用 `PermissionGuard` 已完成的查询。缓存不做跨请求 TTL 复用，请求结束即释放（权限撤销/成员移除在下一次请求立即生效）；后台任务、单测等非 HTTP 上下文直接查询、不缓存。
 - 归档项目：`ProjectActiveGuard` 对所有写路由返回 `409 PROJECT_ARCHIVED`。
 - 成员变更后发布 `project.member.changed` Redis 事件；实时层收到后复核在线连接的成员关系并断开失效连接。
 

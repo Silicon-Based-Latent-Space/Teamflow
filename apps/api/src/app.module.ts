@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
@@ -7,6 +7,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { randomUUID } from 'node:crypto';
 import { validateEnv } from './config/env';
 import { redactSensitiveUrl } from './common/log-redaction';
+import { RequestCacheMiddleware } from './common/request-cache.middleware';
 import { HealthModule } from './health/health.module';
 import { ActivitiesModule } from './modules/activities/activities.module';
 import { AiModule } from './modules/ai/ai.module';
@@ -131,4 +132,8 @@ import { RedisModule } from './redis/redis.module';
     { provide: APP_INTERCEPTOR, useClass: HttpMetricsInterceptor },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestCacheMiddleware).forRoutes('*');
+  }
+}
