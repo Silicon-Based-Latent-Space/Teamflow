@@ -25,7 +25,7 @@ pnpm dev
 4. **提交 PR**：按 PR 模板逐项自检；关联 Issue（如 `Closes #123`）；单 PR 聚焦一件事（参考 `DEV_CONSTRAINTS.md` ≤400 行 diff）。
 5. **评审与合并**：CI 的 `quality`、`web-e2e` 两个检查必须全绿；至少 1 位维护者 Approve 且 review 讨论全部解决；使用 Squash merge，合并后自动删除分支。
 
-`main` 分支受保护：必须走 PR、CI 通过、禁止强推与删除；紧急情况由管理员在仓库 Ruleset 中处理。
+`main` 分支受保护：默认要求走 PR、CI 通过且至少 1 位评审；仓库管理员与组织所有者拥有 bypass 权限，可直接合并或处理紧急情况（团队约定仍建议走 PR 并等待 CI 全绿）。
 
 ## 本地检查
 
