@@ -21,3 +21,5 @@ apps/web/e2e/.auth/
 .zcode/
 .DS_Store
 Thumbs.db
+
+.qoder/
